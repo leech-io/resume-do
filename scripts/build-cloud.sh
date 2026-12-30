@@ -29,6 +29,7 @@ with tarfile.open(root / 'source.tar.gz', 'r:gz') as archive:
         path.parent.mkdir(parents=True, exist_ok=True)
         with archive.extractfile(member) as source, path.open('xb') as dest:
             shutil.copyfileobj(source, dest)
+        path.chmod(0o755 if member.mode & 0o111 else 0o644)
 PY
 DOCKER=(docker)
 if ! docker info >/dev/null 2>&1; then DOCKER=(sudo -n docker); fi

@@ -13,6 +13,7 @@
         Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
         Strict-Transport-Security "max-age=86400"
         -Server
+        -Via
     }
     encode zstd gzip
 }

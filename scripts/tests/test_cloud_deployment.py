@@ -101,6 +101,47 @@ class CloudDeploymentTests(unittest.TestCase):
             result = subprocess.run(['bash', '-n', str(ROOT / 'scripts' / name)], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_source_extraction_restores_readable_file_permissions_under_strict_umask(self):
+        import io
+        import re
+        import stat
+        import tarfile
+
+        script = (ROOT / 'scripts/build-cloud.sh').read_text()
+        match = re.search(r"python3 - \"\$release\" <<'PY'\n(.*?)\nPY", script, re.S)
+        self.assertIsNotNone(match)
+        extractor = match.group(1)
+        # Stub /proc/meminfo so the host preflight runs cleanly on non-Linux dev machines.
+        with tempfile.TemporaryDirectory() as scratch:
+            base = Path(scratch)
+            archive_path = base / 'source.tar.gz'
+            with tarfile.open(archive_path, 'w:gz') as archive:
+                for name, mode, data in [
+                    ('apps/web/public/theme-init.js', 0o644, b'console.log(1)\n'),
+                    ('scripts/build-cloud.sh', 0o755, b'#!/bin/sh\nexit 0\n'),
+                ]:
+                    info = tarfile.TarInfo(name)
+                    info.mode = mode
+                    info.size = len(data)
+                    archive.addfile(info, io.BytesIO(data))
+            patched = extractor.replace(
+                "pathlib.Path('/proc/meminfo').read_text()",
+                "'MemAvailable: 2000000 kB\\n'",
+            )
+            previous_umask = os.umask(0o077)
+            try:
+                subprocess.run(
+                    ['python3', '-c', patched, str(base)],
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+            finally:
+                os.umask(previous_umask)
+            self.assertEqual(stat.S_IMODE((base / 'source').stat().st_mode), 0o700)
+            self.assertEqual(stat.S_IMODE((base / 'source/apps/web/public/theme-init.js').stat().st_mode), 0o644)
+            self.assertEqual(stat.S_IMODE((base / 'source/scripts/build-cloud.sh').stat().st_mode), 0o755)
+
     def deployment(self, fail_stage, source_mode=False, registry_mode=False, selected=None, baseline_mismatch=False, migration=False, legacy_baseline=False):
         """Run the real release state machine against isolated executable substitutes."""
         import textwrap

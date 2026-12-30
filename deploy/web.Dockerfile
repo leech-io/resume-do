@@ -28,4 +28,5 @@ LABEL org.opencontainers.image.title="Resume Do Web" \
       org.opencontainers.image.description="Resume editor web frontend"
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
+RUN chmod -R a+rX /usr/share/nginx/html
 EXPOSE 80
