@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type {
   BasicFieldKey,
   IntentFieldKey,
@@ -23,8 +23,9 @@ import {
 import { api, ApiError, type ResumeResponse, type ResumeSummary, type User } from './api';
 import Preview from './Preview';
 import RichEditor from './RichEditor';
-import OriginalResumeView from './OriginalResumeView';
 import OriginalImportButton from './OriginalImportButton';
+
+const OriginalResumeView = lazy(() => import('./OriginalResumeView'));
 import ThemeToggle from './ThemeToggle';
 import { loadFont } from './fonts';
 import { printResumePreview } from './printPreview';
@@ -1010,7 +1011,11 @@ export default function EditorPage({ user, resumeId, onBack, onLogout }: {
         <button onClick={() => void logout()}>退出</button>
         {actionError && <span role="alert">{actionError}</span>}
       </header>
-      {activeResume ? <OriginalResumeView key={activeResume.id} resume={activeResume} /> : <main className="original-empty">
+      {activeResume ? (
+        <Suspense fallback={<main className="original-view"><p role="status">正在加载原件预览…</p></main>}>
+          <OriginalResumeView key={activeResume.id} resume={activeResume} />
+        </Suspense>
+      ) : <main className="original-empty">
         <h1>还没有简历</h1><p>点击“导入简历”上传 PDF / DOCX，解析后直接进入编辑器，并保留原件。</p>
         <button onClick={() => { void api.createResume({ title: '我的简历', document: createDefaultDocument(), appearance: createDefaultAppearance() }).then(originalCreated).catch(e => setActionError(e.message)); }}>创建可编辑简历</button>
       </main>}

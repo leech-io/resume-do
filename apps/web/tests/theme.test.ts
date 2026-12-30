@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   DEFAULT_THEME,
   THEME_STORAGE_KEY,
@@ -58,4 +60,20 @@ test('applyTheme writes the resolved theme and keeps the preference for the togg
   assert.equal(applyTheme('light', true, root), 'light');
   assert.equal(root.dataset.theme, 'light');
   assert.equal(root.dataset.themePreference, 'light');
+});
+
+test('index.html loads external theme-init.js synchronously without inline scripts', () => {
+  const indexHtml = readFileSync(resolve('index.html'), 'utf8');
+  const scriptTags = [...indexHtml.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+
+  assert.ok(scriptTags.length >= 1);
+  for (const [, attrs, body] of scriptTags) {
+    assert.equal(body.trim(), '', `unexpected inline script body in index.html: ${attrs}`);
+  }
+  assert.match(indexHtml, /<script\s+src="\/theme-init\.js"\s*><\/script>/);
+
+  const themeInit = readFileSync(resolve('public/theme-init.js'), 'utf8');
+  assert.match(themeInit, /localStorage\.getItem\('resume-do:theme'\)/);
+  assert.match(themeInit, /document\.documentElement\.dataset\.theme\s*=/);
+  assert.match(themeInit, /document\.documentElement\.dataset\.themePreference\s*=/);
 });

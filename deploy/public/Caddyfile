@@ -8,8 +8,11 @@
 (site_headers) {
     header {
         X-Content-Type-Options nosniff
+        X-Frame-Options DENY
         Referrer-Policy strict-origin-when-cross-origin
+        Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
         Strict-Transport-Security "max-age=86400"
+        -Server
     }
     encode zstd gzip
 }
@@ -28,15 +31,21 @@ api.xiachen.xyz, cost.xiachen.xyz {
         file_server
     }
     handle {
-        reverse_proxy 127.0.0.1:8080
+        reverse_proxy 127.0.0.1:8080 {
+            header_down -Via
+        }
     }
 }
 
 resume.xiachen.xyz {
     import site_headers
+    # style-src keeps 'unsafe-inline' for rich-text editor and resume preview inline styles.
+    # script-src keeps 'wasm-unsafe-eval' for the pdfjs-dist WebAssembly decoder.
+    header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.deepseek.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
     reverse_proxy 127.0.0.1:8081 {
         # Application cookies stay host-only; add transport protection at the TLS edge.
         header_down Set-Cookie "^(.*)$" "$1; Secure"
+        header_down -Via
     }
 }
 

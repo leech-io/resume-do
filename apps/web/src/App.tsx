@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { api, ApiError, type User } from './api';
 import LoginPage from './LoginPage';
-import EditorPage from './EditorPage';
-import ResumeListPage from './ResumeListPage';
 import { ThemeProvider, useThemePreference } from './ThemeToggle';
+
+const EditorPage = lazy(() => import('./EditorPage'));
+const ResumeListPage = lazy(() => import('./ResumeListPage'));
 
 type View = { kind: 'list' } | { kind: 'editor'; resumeId: string };
 
@@ -56,21 +57,25 @@ export default function App() {
     content = <LoginPage onAuthenticated={(next) => { setView({ kind: 'list' }); setUser(next); }} />;
   } else if (view.kind === 'list') {
     content = (
-      <ResumeListPage
-        user={user}
-        onOpen={(resumeId) => setView({ kind: 'editor', resumeId })}
-        onLogout={() => { setView({ kind: 'list' }); setUser(null); }}
-      />
+      <Suspense fallback={<div className="boot">正在加载…</div>}>
+        <ResumeListPage
+          user={user}
+          onOpen={(resumeId) => setView({ kind: 'editor', resumeId })}
+          onLogout={() => { setView({ kind: 'list' }); setUser(null); }}
+        />
+      </Suspense>
     );
   } else {
     content = (
-      <EditorPage
-        key={view.resumeId}
-        user={user}
-        resumeId={view.resumeId}
-        onBack={() => setView({ kind: 'list' })}
-        onLogout={() => { setView({ kind: 'list' }); setUser(null); }}
-      />
+      <Suspense fallback={<div className="boot">正在加载…</div>}>
+        <EditorPage
+          key={view.resumeId}
+          user={user}
+          resumeId={view.resumeId}
+          onBack={() => setView({ kind: 'list' })}
+          onLogout={() => { setView({ kind: 'list' }); setUser(null); }}
+        />
+      </Suspense>
     );
   }
 
